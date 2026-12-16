@@ -78,6 +78,12 @@ while [ $SECONDS -lt $END ]; do
     echo "$(date +%T) capacity nahi, 60s baad retry"; sleep 60; continue
   fi
   echo "$OUT" | head -30
+  echo "== DEBUG relaunch =="
+  oci --debug compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
+    --shape-config '{"ocpus":4,"memoryInGBs":24}' --image-id "$IMG" --subnet-id "$SUBNET" --assign-public-ip true \
+    --display-name mc-server --boot-volume-size-in-gbs 100 --user-data-file /tmp/cloud-init.sh 2>&1 \
+    | grep -i -E "body|request|shape|metadata|subnet|image|availab|size" | cut -c1-260 | head -25
+  ls -l /tmp/cloud-init.sh; echo "AD=[$AD] SUBNET=[$SUBNET]"
   exit 1
 done
 echo "Time khatam, agli scheduled run dobara try karegi."
