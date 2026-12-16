@@ -38,4 +38,10 @@ jobs:
           key_file=$HOME/.oci/key.pem
           EOF
       - name: Provision
-        run: bash scripts/provision.sh
+        run: |
+          set -o pipefail
+          bash scripts/provision.sh 2>&1 | tee /tmp/out.log
+      - name: Show error
+        if: failure()
+        run: |
+          echo "::error title=log::$(tail -c 1500 /tmp/out.log | tr '\n' '|' | tr '%' ' ')"
