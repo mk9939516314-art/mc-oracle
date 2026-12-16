@@ -6,6 +6,7 @@ export OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True
 echo "== auth check =="
 if ! AD_JSON=$(oci iam availability-domain list --compartment-id "$T" 2>&1); then
   echo "$AD_JSON" | head -30
+  echo "::error title=OCI::$(echo "$AD_JSON" | tr -d '\n' | cut -c1-600)"
   echo "!! Oracle login/account problem (account setup abhi pending ho sakta hai, ya key/ID galat)"
   exit 1
 fi
