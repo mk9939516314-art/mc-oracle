@@ -43,6 +43,6 @@ jobs:
           set -o pipefail
           bash scripts/provision.sh 2>&1 | tee /tmp/out.log
       - name: Show error
-        if: failure()
+        if: always()
         run: |
-          echo "::error title=log::$(tail -c 1500 /tmp/out.log | tr '\n' '|' | tr '%' ' ')"
+          echo "::error title=log::$(tail -c 2500 /tmp/out.log | tr '\n' '|' | tr '%' ' ')"
