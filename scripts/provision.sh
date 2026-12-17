@@ -62,6 +62,8 @@ echo "Subnet: $SUBNET"
 IMG=$(oci compute image list --compartment-id "$T" --operating-system "Canonical Ubuntu" --operating-system-version "22.04" --shape VM.Standard.A1.Flex --sort-by TIMECREATED --sort-order DESC --all 2>/dev/null | jq -r '.data[0].id // empty')
 [ -z "$IMG" ] && { echo "Ubuntu image nahi mili"; exit 1; }
 echo "Image: $IMG"
+IMG_X86=$(oci compute image list --compartment-id "$T" --operating-system "Canonical Ubuntu" --operating-system-version "22.04" --shape VM.Standard.E2.1.Micro --sort-by TIMECREATED --sort-order DESC --all 2>/dev/null | jq -r '.data[0].id // empty')
+echo "Image x86: $IMG_X86"
 
 sed "s|__CONTROL_URL__|$CONTROL_URL|g" scripts/cloud-init.sh > /tmp/cloud-init.sh
 
@@ -88,6 +90,23 @@ while [ $SECONDS -lt $END ]; do
     echo "::error title=LAUNCH::$(echo "$OUT" | tr -d '\n' | cut -c1-700)"
     exit 1
   done
+  if [ -n "${IMG_X86:-}" ]; then
+    OUT=$(oci compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.E2.1.Micro \
+      --image-id "$IMG_X86" --subnet-id "$SUBNET" --assign-public-ip true --display-name mc-server \
+      --boot-volume-size-in-gbs 50 --user-data-file /tmp/cloud-init.sh --wait-for-state RUNNING 2>&1)
+    RC=$?
+    if [ $RC -eq 0 ]; then
+      IID=$(echo "$OUT" | sed -n '/^{/,$p' | jq -r '.data.id' 2>/dev/null)
+      if [ -z "$IID" ] || [ "$IID" = "null" ]; then IID=$(echo "$OUT" | grep -o 'ocid1.instance[^"]*' | head -1); fi
+      echo "::notice title=VM::Chhoti x86 VM (1 GB) ban gayi"
+      sleep 20; print_ip "$IID"; exit 0
+    fi
+    if echo "$OUT" | grep -qiE "out of (host )?capacity|TooManyRequests|InternalError"; then
+      echo "micro bhi capacity nahi"
+    else
+      echo "::error title=MICRO::$(echo "$OUT" | tr -d '\n' | cut -c1-700)"; exit 1
+    fi
+  fi
   sleep 45
 done
 echo "::notice title=STATUS::Out of capacity (4/2/1 CPU sab try kiye), scheduled run dobara try karegi"
