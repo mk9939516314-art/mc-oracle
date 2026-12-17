@@ -2,6 +2,7 @@
 set -uo pipefail
 T="$OCI_TENANCY"
 export OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True
+export SUPPRESS_LABEL_WARNING=True
 
 echo "== auth check =="
 if ! AD_JSON=$(oci iam availability-domain list --compartment-id "$T" 2>&1); then
@@ -10,13 +11,15 @@ if ! AD_JSON=$(oci iam availability-domain list --compartment-id "$T" 2>&1); the
   echo "!! Oracle login/account problem (account setup abhi pending ho sakta hai, ya key/ID galat)"
   exit 1
 fi
-AD=$(echo "$AD_JSON" | jq -r '.data[0].name')
+AD=$(echo "$AD_JSON" | sed -n '/^{/,$p' | jq -r '.data[0].name')
+[ -z "$AD" ] || [ "$AD" = "null" ] && { echo "::error title=AD::availability domain nahi mila"; exit 1; }
 echo "AD: $AD"
 
 print_ip() {
   IID="$1"
   IP=$(oci compute instance list-vnics --instance-id "$IID" 2>/dev/null | jq -r '.data[0]."public-ip"')
   echo "SERVER IP: $IP:25565"
+  echo "::notice title=SERVER_IP::$IP:25565"
   { echo "## Minecraft server"; echo "IP: \`$IP:25565\`"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 
@@ -63,7 +66,7 @@ echo "Image: $IMG"
 sed "s|__CONTROL_URL__|$CONTROL_URL|g" scripts/cloud-init.sh > /tmp/cloud-init.sh
 
 echo "== VM launch (capacity na ho to retry) =="
-END=$((SECONDS+19500))
+END=$((SECONDS+${RETRY_SECONDS:-19500}))
 while [ $SECONDS -lt $END ]; do
   OUT=$(oci compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
     --shape-config '{"ocpus":4,"memoryInGBs":24}' --image-id "$IMG" --subnet-id "$SUBNET" --assign-public-ip true \
@@ -87,4 +90,5 @@ while [ $SECONDS -lt $END ]; do
   exit 1
 done
 echo "Time khatam, agli scheduled run dobara try karegi."
+echo "::notice title=STATUS::Out of capacity, retry jaari (scheduled run dobara try karegi)"
 exit 0
