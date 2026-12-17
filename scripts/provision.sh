@@ -65,30 +65,30 @@ echo "Image: $IMG"
 
 sed "s|__CONTROL_URL__|$CONTROL_URL|g" scripts/cloud-init.sh > /tmp/cloud-init.sh
 
-echo "== VM launch (capacity na ho to retry) =="
+echo "== VM launch (capacity na ho to chhota size + retry) =="
 END=$((SECONDS+${RETRY_SECONDS:-19500}))
 while [ $SECONDS -lt $END ]; do
-  OUT=$(oci compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
-    --shape-config '{"ocpus":4,"memoryInGBs":24}' --image-id "$IMG" --subnet-id "$SUBNET" --assign-public-ip true \
-    --display-name mc-server --boot-volume-size-in-gbs 100 --user-data-file /tmp/cloud-init.sh --wait-for-state RUNNING 2>&1)
-  RC=$?
-  if [ $RC -eq 0 ]; then
-    IID=$(echo "$OUT" | jq -r '.data.id' 2>/dev/null)
-    if [ -z "$IID" ] || [ "$IID" = "null" ]; then IID=$(echo "$OUT" | grep -o 'ocid1.instance[^"]*' | head -1); fi
-    echo "VM ban gayi: $IID"; sleep 20; print_ip "$IID"; exit 0
-  fi
-  if echo "$OUT" | grep -qiE "out of (host )?capacity|TooManyRequests|InternalError"; then
-    echo "$(date +%T) capacity nahi, 60s baad retry"; sleep 60; continue
-  fi
-  echo "$OUT" | head -30
-  echo "== DEBUG relaunch =="
-  oci --debug compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
-    --shape-config '{"ocpus":4,"memoryInGBs":24}' --image-id "$IMG" --subnet-id "$SUBNET" --assign-public-ip true \
-    --display-name mc-server --boot-volume-size-in-gbs 100 --user-data-file /tmp/cloud-init.sh 2>&1 \
-    | grep -i -E "body|request|shape|metadata|subnet|image|availab|size" | cut -c1-260 | head -25
-  ls -l /tmp/cloud-init.sh; echo "AD=[$AD] SUBNET=[$SUBNET]"
-  exit 1
+  for CFG in "4 24" "2 12" "1 6"; do
+    set -- $CFG; OC=$1; MEM=$2
+    OUT=$(oci compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
+      --shape-config "{\"ocpus\":$OC,\"memoryInGBs\":$MEM}" --image-id "$IMG" --subnet-id "$SUBNET" --assign-public-ip true \
+      --display-name mc-server --boot-volume-size-in-gbs 100 --user-data-file /tmp/cloud-init.sh --wait-for-state RUNNING 2>&1)
+    RC=$?
+    if [ $RC -eq 0 ]; then
+      IID=$(echo "$OUT" | sed -n '/^{/,$p' | jq -r '.data.id' 2>/dev/null)
+      if [ -z "$IID" ] || [ "$IID" = "null" ]; then IID=$(echo "$OUT" | grep -o 'ocid1.instance[^"]*' | head -1); fi
+      echo "VM ban gayi ($OC CPU, $MEM GB): $IID"
+      echo "::notice title=VM::VM ban gayi ($OC CPU / $MEM GB)"
+      sleep 20; print_ip "$IID"; exit 0
+    fi
+    if echo "$OUT" | grep -qiE "out of (host )?capacity|TooManyRequests|InternalError"; then
+      echo "$(date +%T) $OC CPU/$MEM GB: capacity nahi"; continue
+    fi
+    echo "$OUT" | head -30
+    echo "::error title=LAUNCH::$(echo "$OUT" | tr -d '\n' | cut -c1-700)"
+    exit 1
+  done
+  sleep 45
 done
-echo "Time khatam, agli scheduled run dobara try karegi."
-echo "::notice title=STATUS::Out of capacity, retry jaari (scheduled run dobara try karegi)"
+echo "::notice title=STATUS::Out of capacity (4/2/1 CPU sab try kiye), scheduled run dobara try karegi"
 exit 0
