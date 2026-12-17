@@ -27,6 +27,12 @@ chown -R mc:mc /home/mc
 MEM_MB=$(free -m | awk '/Mem:/{print $2}')
 XMX=$((MEM_MB*60/100))
 XMS=$((MEM_MB*25/100))
+if [ "$MEM_MB" -lt 3000 ]; then
+  fallocate -l 3G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo "/swapfile none swap sw 0 0" >> /etc/fstab
+  sed -i 's/^view-distance=.*/view-distance=6/' /home/mc/server/server.properties
+  sed -i 's/^max-players=.*/max-players=6/' /home/mc/server/server.properties
+fi
 cat > /etc/systemd/system/minecraft.service <<EOF
 [Unit]
 After=network.target
