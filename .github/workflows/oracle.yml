@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 350
     env:
       OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
-      RETRY_SECONDS: ${{ github.event_name == 'schedule' && '19500' || '150' }}
+      RETRY_SECONDS: ${{ github.event_name == 'schedule' && '540' || '150' }}
       CONTROL_URL: "https://gist.githubusercontent.com/mk9939516314-art/dec7f3fea073b51bfccf8e4216ba26b0/raw/control.txt"
     steps:
       - uses: actions/checkout@v4
