@@ -24,13 +24,16 @@ view-distance=10
 EOF
 chown -R mc:mc /home/mc
 
+MEM_MB=$(free -m | awk '/Mem:/{print $2}')
+XMX=$((MEM_MB*60/100))
+XMS=$((MEM_MB*25/100))
 cat > /etc/systemd/system/minecraft.service <<EOF
 [Unit]
 After=network.target
 [Service]
 User=mc
 WorkingDirectory=/home/mc/server
-ExecStart=/usr/bin/java -Xms4G -Xmx10G -jar server.jar nogui
+ExecStart=/usr/bin/java -Xms${XMS}M -Xmx${XMX}M -jar server.jar nogui
 Restart=always
 RestartSec=10
 [Install]
