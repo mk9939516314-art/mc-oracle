@@ -64,6 +64,7 @@ IMG=$(oci compute image list --compartment-id "$T" --operating-system "Canonical
 echo "Image: $IMG"
 IMG_X86=$(oci compute image list --compartment-id "$T" --operating-system "Canonical Ubuntu" --operating-system-version "22.04" --shape VM.Standard.E2.1.Micro --sort-by TIMECREATED --sort-order DESC --all 2>/dev/null | jq -r '.data[0].id // empty')
 echo "Image x86: $IMG_X86"
+[ -z "$IMG_X86" ] && echo "::notice title=MICRO::x86 Ubuntu image nahi mili"
 
 sed "s|__CONTROL_URL__|$CONTROL_URL|g" scripts/cloud-init.sh > /tmp/cloud-init.sh
 
@@ -102,7 +103,7 @@ while [ $SECONDS -lt $END ]; do
       sleep 20; print_ip "$IID"; exit 0
     fi
     if echo "$OUT" | grep -qiE "out of (host )?capacity|TooManyRequests|InternalError"; then
-      echo "micro bhi capacity nahi"
+      echo "::notice title=MICRO::x86 micro VM bhi out of capacity"
     else
       echo "::error title=MICRO::$(echo "$OUT" | tr -d '\n' | cut -c1-700)"; exit 1
     fi
