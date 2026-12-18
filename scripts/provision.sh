@@ -66,7 +66,7 @@ IMG_X86=$(oci compute image list --compartment-id "$T" --operating-system "Canon
 echo "Image x86: $IMG_X86"
 [ -z "$IMG_X86" ] && echo "::notice title=MICRO::x86 Ubuntu image nahi mili"
 
-sed "s|__CONTROL_URL__|$CONTROL_URL|g" scripts/cloud-init.sh > /tmp/cloud-init.sh
+sed -e "s|__CONTROL_URL__|$CONTROL_URL|g" -e "s|__PANEL_PUBKEY__|$PANEL_PUBKEY|g" -e "s|__DUCKDNS_TOKEN__|$DUCKDNS_TOKEN|g" scripts/cloud-init.sh > /tmp/cloud-init.sh
 
 echo "== VM launch (capacity na ho to chhota size + retry) =="
 END=$((SECONDS+${RETRY_SECONDS:-19500}))
