@@ -139,6 +139,33 @@ EOF
 
 echo '0 4 * * * mc tar czf /home/mc/backups/world-$(date +\%F).tar.gz -C /home/mc/server world world_nether world_the_end 2>/dev/null; ls -t /home/mc/backups/*.tar.gz | tail -n +4 | xargs -r rm' > /etc/cron.d/mcbackup
 
+apt-get install -y zip unzip >/dev/null 2>&1
+usermod -p '*' mc
+install -d -m 700 -o mc -g mc /home/mc/.ssh
+echo "__PANEL_PUBKEY__" > /home/mc/.ssh/authorized_keys
+chown mc:mc /home/mc/.ssh/authorized_keys; chmod 600 /home/mc/.ssh/authorized_keys
+cat > /etc/sudoers.d/mc <<EOF
+mc ALL=(root) NOPASSWD: /usr/bin/systemctl start minecraft, /usr/bin/systemctl stop minecraft, /usr/bin/systemctl restart minecraft, /usr/bin/systemctl kill -s SIGKILL minecraft
+EOF
+chmod 440 /etc/sudoers.d/mc
+cat > /opt/mc-control/rcon.py <<'RCONEOF'
+import sys, socket, struct
+pw = ""
+for l in open("/home/mc/server/server.properties"):
+    if l.startswith("rcon.password="): pw = l.strip().split("=", 1)[1]
+def pkt(i, t, b):
+    p = struct.pack("<ii", i, t) + b.encode() + b"\x00\x00"
+    return struct.pack("<i", len(p)) + p
+s = socket.create_connection(("127.0.0.1", 25575), 5); s.settimeout(10)
+def rd():
+    n = struct.unpack("<i", s.recv(4))[0]; d = b""
+    while len(d) < n: d += s.recv(n - len(d))
+    return d[8:-2].decode(errors="ignore")
+s.sendall(pkt(1, 3, pw)); rd()
+s.sendall(pkt(2, 2, sys.argv[1])); print(rd())
+RCONEOF
+echo "*/5 * * * * root curl -s 'https://www.duckdns.org/update?domains=redoxsmp&token=__DUCKDNS_TOKEN__&ip=' >/var/log/duckdns.log 2>&1" > /etc/cron.d/duckdns
+curl -s "https://www.duckdns.org/update?domains=redoxsmp&token=__DUCKDNS_TOKEN__&ip=" > /var/log/duckdns.log 2>&1
 iptables -I INPUT -p tcp --dport 25565 -j ACCEPT
 netfilter-persistent save
 systemctl daemon-reload
