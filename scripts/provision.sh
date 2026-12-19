@@ -91,7 +91,7 @@ while [ $SECONDS -lt $END ]; do
     echo "::error title=LAUNCH::$(echo "$OUT" | tr -d '\n' | cut -c1-700)"
     exit 1
   done
-  if [ -n "${IMG_X86:-}" ]; then
+  if [ -n "${IMG_X86:-}" ] && [ "${NO_MICRO:-0}" != "1" ]; then
     OUT=$(oci compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.E2.1.Micro \
       --image-id "$IMG_X86" --subnet-id "$SUBNET" --assign-public-ip true --display-name mc-server \
       --boot-volume-size-in-gbs 50 --user-data-file /tmp/cloud-init.sh --wait-for-state RUNNING 2>&1)
