@@ -2,7 +2,7 @@ name: oracle-minecraft
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "7,37 * * * *"
 concurrency:
   group: oracle-provision
   cancel-in-progress: false
@@ -12,9 +12,10 @@ jobs:
     timeout-minutes: 350
     env:
       OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+      NO_MICRO: "1"
       PANEL_PUBKEY: ${{ secrets.PANEL_PUBKEY }}
       DUCKDNS_TOKEN: ${{ secrets.DUCKDNS_TOKEN }}
-      RETRY_SECONDS: ${{ github.event_name == 'schedule' && '540' || '150' }}
+      RETRY_SECONDS: ${{ github.event_name == 'schedule' && '60' || '150' }}
       CONTROL_URL: "https://gist.githubusercontent.com/mk9939516314-art/dec7f3fea073b51bfccf8e4216ba26b0/raw/control.txt"
     steps:
       - uses: actions/checkout@v4
