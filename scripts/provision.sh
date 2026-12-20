@@ -81,7 +81,7 @@ echo "$ADMIN_SSH_PUBKEY" > /tmp/admin.pub
 echo "== VM launch (capacity na ho to chhota size + retry) =="
 END=$((SECONDS+${RETRY_SECONDS:-19500}))
 while [ $SECONDS -lt $END ]; do
-  for CFG in "4 24" "2 12" "1 6"; do
+  for CFG in "2 12" "1 6"; do
     set -- $CFG; OC=$1; MEM=$2
     OUT=$(oci compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
       --shape-config "{\"ocpus\":$OC,\"memoryInGBs\":$MEM}" --image-id "$IMG" --subnet-id "$SUBNET" --assign-public-ip true \
@@ -120,5 +120,5 @@ while [ $SECONDS -lt $END ]; do
   fi
   sleep 15
 done
-echo "::notice title=STATUS::Out of capacity (4/2/1 CPU sab try kiye), scheduled run dobara try karegi"
+echo "::notice title=STATUS::Out of capacity (2/12 aur 1/6 dono try kiye), scheduled run dobara try karegi"
 exit 0
