@@ -3,19 +3,22 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "7,37 * * * *"
+permissions:
+  actions: write
+  contents: read
 concurrency:
   group: oracle-provision
   cancel-in-progress: false
 jobs:
   provision:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 358
     env:
       OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
       NO_MICRO: "1"
       PANEL_PUBKEY: ${{ secrets.PANEL_PUBKEY }}
       DUCKDNS_TOKEN: ${{ secrets.DUCKDNS_TOKEN }}
-      RETRY_SECONDS: ${{ github.event_name == 'schedule' && '60' || '150' }}
+      RETRY_SECONDS: "20000"
       CONTROL_URL: "https://gist.githubusercontent.com/mk9939516314-art/dec7f3fea073b51bfccf8e4216ba26b0/raw/control.txt"
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +45,7 @@ jobs:
           key_file=$HOME/.oci/key.pem
           EOF
       - name: Provision
+        id: prov
         run: |
           set -o pipefail
           bash scripts/provision.sh 2>&1 | tee /tmp/out.log
@@ -49,3 +53,8 @@ jobs:
         if: always()
         run: |
           echo "::error title=log::$(tail -c 2500 /tmp/out.log | tr '\n' '|' | tr '%' ' ')"
+      - name: Next round
+        if: ${{ steps.prov.outputs.created != '1' && success() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run oracle.yml --repo "$GITHUB_REPOSITORY" --ref main
