@@ -19,6 +19,7 @@ print_ip() {
   IID="$1"
   IP=$(oci compute instance list-vnics --instance-id "$IID" 2>/dev/null | jq -r '.data[0]."public-ip"')
   echo "SERVER IP: $IP:25565"
+  echo "created=1" >> "${GITHUB_OUTPUT:-/dev/null}"
   echo "::notice title=SERVER_IP::$IP:25565"
   { echo "## Minecraft server"; echo "IP: \`$IP:25565\`"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
@@ -108,7 +109,7 @@ while [ $SECONDS -lt $END ]; do
       echo "::error title=MICRO::$(echo "$OUT" | tr -d '\n' | cut -c1-700)"; exit 1
     fi
   fi
-  sleep 45
+  sleep 15
 done
 echo "::notice title=STATUS::Out of capacity (4/2/1 CPU sab try kiye), scheduled run dobara try karegi"
 exit 0
