@@ -83,7 +83,7 @@ END=$((SECONDS+${RETRY_SECONDS:-19500}))
 while [ $SECONDS -lt $END ]; do
   for CFG in "2 12" "1 6"; do
     set -- $CFG; OC=$1; MEM=$2
-    OUT=$(oci compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
+    OUT=$(oci --no-retry compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.A1.Flex \
       --shape-config "{\"ocpus\":$OC,\"memoryInGBs\":$MEM}" --image-id "$IMG" --subnet-id "$SUBNET" --assign-public-ip true \
       --display-name mc-server --boot-volume-size-in-gbs 100 --user-data-file /tmp/cloud-init.sh --ssh-authorized-keys-file /tmp/admin.pub --wait-for-state RUNNING 2>&1)
     RC=$?
@@ -95,14 +95,14 @@ while [ $SECONDS -lt $END ]; do
       sleep 20; print_ip "$IID"; exit 0
     fi
     if echo "$OUT" | grep -qiE "out of (host )?capacity|TooManyRequests|InternalError"; then
-      echo "$(date +%T) $OC CPU/$MEM GB: capacity nahi"; continue
+      echo "$(date +%T) $OC CPU/$MEM GB: capacity nahi"; if echo "$OUT" | grep -qi TooManyRequests; then sleep 30; fi; continue
     fi
     echo "$OUT" | head -30
     echo "::error title=LAUNCH::$(echo "$OUT" | tr -d '\n' | cut -c1-700)"
     exit 1
   done
   if [ -n "${IMG_X86:-}" ] && [ "${NO_MICRO:-0}" != "1" ]; then
-    OUT=$(oci compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.E2.1.Micro \
+    OUT=$(oci --no-retry compute instance launch --compartment-id "$T" --availability-domain "$AD" --shape VM.Standard.E2.1.Micro \
       --image-id "$IMG_X86" --subnet-id "$SUBNET" --assign-public-ip true --display-name mc-server \
       --boot-volume-size-in-gbs 50 --user-data-file /tmp/cloud-init.sh --ssh-authorized-keys-file /tmp/admin.pub --wait-for-state RUNNING 2>&1)
     RC=$?
@@ -118,7 +118,7 @@ while [ $SECONDS -lt $END ]; do
       echo "::error title=MICRO::$(echo "$OUT" | tr -d '\n' | cut -c1-700)"; exit 1
     fi
   fi
-  sleep 15
+  sleep 8
 done
 echo "::notice title=STATUS::Out of capacity (2/12 aur 1/6 dono try kiye), scheduled run dobara try karegi"
 exit 0
